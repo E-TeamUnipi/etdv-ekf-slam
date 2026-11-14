@@ -8,7 +8,8 @@ services:
       - RMW_IMPLEMENTATION=rmw_fastrtps_cpp
       - ROS_DOMAIN_ID=0
       - ROS_LOCALHOST_ONLY=1
+      - CHOICE=1
     volumes:
       - .:/ros2_ws
     command: >
-      bash /ros2_ws/run.sh
+      bash /ros2_ws/run_controller.sh

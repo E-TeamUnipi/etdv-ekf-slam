@@ -18,7 +18,7 @@ source /ros2_ws/install/setup.bash
 ros2 launch foxglove_bridge foxglove_bridge_launch.xml &
 sleep 2
 
-ros2 launch circular_controller circular_controller_feedback.launch.py &
+ros2 launch etdv_pid pid_pacsimlaunch.py &
 sleep 2
 
 ros2 launch ekf_slam ekf_slam.launch.py &
