@@ -90,28 +90,28 @@ void EKFPose::correctVelocity(double vx_meas, double delta_front, double omega_m
     Eigen::Matrix2d R_adaptive = R_;
 
     if (use_dynamic_model) {
-        // MODELLO DINAMICO: Delega il calcolo alla nuova classe VehicleDynamics
+        // MODELLO DINAMICO: Uso puro della dinamica laterale (Pacejka)
         vy_meas = dynamics_.computeDynamicVy(vx_meas, delta_front, omega_meas, ay_meas);
     } else {
-        // MODELLO CINEMATICO: Usa solo vx_meas e delta_front
+        // MODELLO CINEMATICO: Fallback geometrico
         vy_meas = vx_meas * (lr_ / (lf_ + lr_)) * std::tan(delta_front);
         
-        // COVARIANZA ADATTIVA
+        // Penalità di scivolamento per la covarianza adattiva
         double slip_penalty = std::abs(vx_meas * std::tan(delta_front));
         R_adaptive(1, 1) += (slip_penalty * slip_penalty * 0.5); 
     }
 
-    // 1. Vettori Z (Misura) e Z_hat (Attesa)
+    // 1. Z (Misura) e Z_hat (Attesa) - Esclusivamente vx e vy
     Eigen::Vector2d Z_meas(vx_meas, vy_meas);
     Eigen::Vector2d Z_hat(x_(3), x_(4));
     Eigen::Vector2d Y = Z_meas - Z_hat;
 
-    // 2. Matrice Jacobiana di Misura H (Estremamente semplice: misuriamo direttamente gli stati 3 e 4)
+    // 2. Matrice Jacobiana H (2 Misure x 6 Stati)
     Eigen::Matrix<double, 2, 6> H = Eigen::Matrix<double, 2, 6>::Zero();
     H(0, 3) = 1.0; 
     H(1, 4) = 1.0; 
 
-    // 3. Calcolo Covarianza dell'Innovazione (S) e Guadagno (K)
+    // 3. Calcolo Covarianza dell'Innovazione (S) e Guadagno di Kalman (K)
     Eigen::Matrix2d S = H * P_ * H.transpose() + R_adaptive;
     Eigen::Matrix<double, 6, 2> K = P_ * H.transpose() * S.inverse();
 
@@ -119,7 +119,7 @@ void EKFPose::correctVelocity(double vx_meas, double delta_front, double omega_m
     x_ = x_ + K * Y;
     x_(2) = normalizeAngle(x_(2));
 
-    // 5. Aggiornamento Covarianza (Joseph Form per stabilità su matrici piccole)
+    // 5. Aggiornamento Covarianza (Joseph Form per garantire stabilità numerica)
     Eigen::Matrix<double, 6, 6> I_KH = Eigen::Matrix<double, 6, 6>::Identity() - K * H;
     P_ = I_KH * P_ * I_KH.transpose() + K * R_adaptive * K.transpose();
 }

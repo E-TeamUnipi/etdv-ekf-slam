@@ -7,7 +7,8 @@
 #include <nav_msgs/msg/odometry.hpp>
 #include <nav_msgs/msg/path.hpp>
 #include "pacsim/msg/wheels.hpp"          
-#include <std_msgs/msg/float64.hpp>      
+#include "pacsim/msg/stamped_scalar.hpp"  
+#include <std_msgs/msg/float64.hpp>   
 #include <chrono>
 #include <mutex>
 #include <memory>
@@ -87,7 +88,7 @@ public:
     // --- SUBSCRIBER ---
     sub_imu_ = this->create_subscription<sensor_msgs::msg::Imu>("/pacsim/imu/cog_imu", 10, std::bind(&EKFPoseNode::imuCallback, this, _1));
     sub_wheels_ = this->create_subscription<pacsim::msg::Wheels>("/pacsim/wheelspeeds", 10, std::bind(&EKFPoseNode::wheelsCallback, this, _1));
-    sub_steering_ = this->create_subscription<std_msgs::msg::Float64>("/pacsim/steeringFront", 10, std::bind(&EKFPoseNode::steeringCallback, this, _1));
+    sub_steering_ = this->create_subscription<pacsim::msg::StampedScalar>("/pacsim/steeringFront", 10, std::bind(&EKFPoseNode::steeringCallback, this, _1));
     sub_vel_ = this->create_subscription<geometry_msgs::msg::TwistWithCovarianceStamped>("/pacsim/velocity", 10, std::bind(&EKFPoseNode::velCallback, this, _1));
     
     // --- PUBLISHER ---
@@ -95,8 +96,11 @@ public:
     pub_odom_ = this->create_publisher<nav_msgs::msg::Odometry>("/ekf/odometry", 10);
     pub_vel_x_error_ = this->create_publisher<std_msgs::msg::Float64>("/ekf/error_vx", 10);
     pub_vel_y_error_ = this->create_publisher<std_msgs::msg::Float64>("/ekf/error_vy", 10);
+    pub_omega_error_ = this->create_publisher<std_msgs::msg::Float64>("/ekf/error_omega", 10);
     pub_path_ = this->create_publisher<nav_msgs::msg::Path>("/ekf/trajectory", 10);
     pub_bias_omega_ = this->create_publisher<std_msgs::msg::Float64>("/ekf/bias_omega", 10);
+    pub_imu_latency_ = this->create_publisher<std_msgs::msg::Float64>("/ekf/imu_latency_ms", 10);
+    timer_path_ = rclcpp::create_timer(this, this->get_clock(), rclcpp::Duration::from_seconds(0.1), [this]() {this->publishPath();});
 
     tf_broadcaster_ = std::make_unique<tf2_ros::TransformBroadcaster>(*this);
     first_odom_ = true;
@@ -113,9 +117,19 @@ private:
       last_vx_meas_ = avg_rpm * (2.0 * M_PI * wheel_radius) / (60.0 * gear_ratio);
   }
 
-  void steeringCallback(const std_msgs::msg::Float64::SharedPtr msg) {
+  void steeringCallback(const pacsim::msg::StampedScalar::SharedPtr msg) {
       std::lock_guard<std::mutex> lock(ekf_mutex_);
-      last_delta_front_ = msg->data; 
+      
+      // 1. INVERTI IL SEGNO (Convenzione Destrorsa: sterzo a sinistra = positivo)
+      double steering_wheel_angle = -msg->value; 
+      
+      // 2. APPLICA LA MEDIA DI ACKERMANN (Moltiplicatore da PacSim)
+      double inner_ratio = 0.255625;
+      double outer_ratio = 0.20375;
+      double avg_ratio = (inner_ratio + outer_ratio) / 2.0; // 0.2296875
+      
+      // 3. CALCOLA L'ANGOLO DELLA RUOTA (Single-Track)
+      last_delta_front_ = steering_wheel_angle * avg_ratio; 
   }
 
   void imuCallback(const sensor_msgs::msg::Imu::SharedPtr msg) {
@@ -131,6 +145,8 @@ private:
       double ax = msg->linear_acceleration.x;
       double ay = msg->linear_acceleration.y;
       double gyro_z = msg->angular_velocity.z;
+
+      last_gyro_z_ = gyro_z;
 
       // --- INIZIO CRONOMETRO ---
       auto start_time = std::chrono::high_resolution_clock::now();
@@ -166,7 +182,7 @@ private:
       odom.pose.pose.orientation.w = std::cos(state(2) * 0.5);
       odom.twist.twist.linear.x = state(3);
       odom.twist.twist.linear.y = state(4);
-      odom.twist.twist.angular.z = state(5);
+      odom.twist.twist.angular.z = last_gyro_z_ - state(5);
 
       odom.pose.covariance.fill(0.0);
       
@@ -200,17 +216,47 @@ private:
 
       tf_broadcaster_->sendTransform(t);
 
-      path_msg_.header.stamp = stamp;
-      path_msg_.header.frame_id = "map";
+    //   path_msg_.header.stamp = stamp;
+    //   path_msg_.header.frame_id = "map";
+
+    //   geometry_msgs::msg::PoseStamped current_pose;
+    //   current_pose.header.stamp = stamp;
+    //   current_pose.header.frame_id = "map";
+    //   current_pose.pose = odom.pose.pose;
+
+    //   path_msg_.poses.push_back(current_pose);
+
+    //   if (path_msg_.poses.size() > 10000) {
+    //       path_msg_.poses.erase(path_msg_.poses.begin());
+    //   }
+
+    //   pub_path_->publish(path_msg_);
+  }
+
+  void publishPath() {
+      Eigen::Matrix<double, 6, 1> state;
+      rclcpp::Time stamp = this->now();
+      
+      {
+          std::lock_guard<std::mutex> lock(ekf_mutex_);
+          if (first_odom_) return;
+          state = ekf_->getState();
+      }
 
       geometry_msgs::msg::PoseStamped current_pose;
       current_pose.header.stamp = stamp;
       current_pose.header.frame_id = "map";
-      current_pose.pose = odom.pose.pose;
+      current_pose.pose.position.x = state(0);
+      current_pose.pose.position.y = state(1);
+      current_pose.pose.orientation.z = std::sin(state(2) * 0.5);
+      current_pose.pose.orientation.w = std::cos(state(2) * 0.5);
 
+      path_msg_.header.stamp = stamp;
+      path_msg_.header.frame_id = "map";
       path_msg_.poses.push_back(current_pose);
 
-      if (path_msg_.poses.size() > 10000) {
+      // Ora puoi tenere anche 2000 o 3000 punti senza distruggere la rete!
+      if (path_msg_.poses.size() > 2000) {
           path_msg_.poses.erase(path_msg_.poses.begin());
       }
 
@@ -239,6 +285,15 @@ private:
       
       pub_vel_x_error_->publish(err_vx_msg);
       pub_vel_y_error_->publish(err_vy_msg);
+
+      double real_omega = msg->twist.twist.angular.z;
+      
+      // La nostra stima attuale
+      double estimated_omega = last_gyro_z_ - state(5);
+      
+      std_msgs::msg::Float64 err_omega_msg;
+      err_omega_msg.data = std::abs(real_omega - estimated_omega);
+      pub_omega_error_->publish(err_omega_msg);
   }
 
   // =====================================================================
@@ -248,7 +303,7 @@ private:
   rclcpp::Subscription<geometry_msgs::msg::TwistWithCovarianceStamped>::SharedPtr sub_vel_;
   rclcpp::Subscription<sensor_msgs::msg::Imu>::SharedPtr sub_imu_;
   rclcpp::Subscription<pacsim::msg::Wheels>::SharedPtr sub_wheels_;
-  rclcpp::Subscription<std_msgs::msg::Float64>::SharedPtr sub_steering_;
+  rclcpp::Subscription<pacsim::msg::StampedScalar>::SharedPtr sub_steering_;
   
   rclcpp::Publisher<geometry_msgs::msg::PoseStamped>::SharedPtr pub_pose_;
   rclcpp::Publisher<std_msgs::msg::Float64>::SharedPtr pub_vel_x_error_;
@@ -256,6 +311,10 @@ private:
   rclcpp::Publisher<nav_msgs::msg::Odometry>::SharedPtr pub_odom_;
   rclcpp::Publisher<nav_msgs::msg::Path>::SharedPtr pub_path_;
   rclcpp::Publisher<std_msgs::msg::Float64>::SharedPtr pub_bias_omega_;
+  rclcpp::Publisher<std_msgs::msg::Float64>::SharedPtr pub_imu_latency_;
+  rclcpp::Publisher<std_msgs::msg::Float64>::SharedPtr pub_omega_error_;
+  
+  rclcpp::TimerBase::SharedPtr timer_path_;
   
   nav_msgs::msg::Path path_msg_;
   
@@ -266,6 +325,7 @@ private:
   bool first_odom_;
   double last_vx_meas_ = 0.0;
   double last_delta_front_ = 0.0;
+  double last_gyro_z_ = 0.0;
   bool use_dynamic_model_ = true;
 };
 

@@ -25,11 +25,11 @@ def generate_launch_description():
     # track_name = "FSG21.yaml"
     # track_name = "FSG23.yaml"
     # track_name = "FSG24.yaml"
-    track_name = "FSI24.yaml"
+    # track_name = "FSI24.yaml"
     # track_name = "FSO20.yaml"
     # track_name = "FSS19.yaml"
     # track_name = "FSS22_V1.yaml"
-    # track_name = "FSS22_V2.yaml"
+    track_name = "FSS22_V2.yaml"
 
     track_frame = "map"
     realtime_ratio = 0.5
@@ -196,7 +196,7 @@ def generate_launch_description():
 
     # 2. AVVOLGI LA CREAZIONE DEL NODO PID IN UN TimerAction (es. 3.5 secondi):
     delayed_pid_node = TimerAction(
-        period=3.5,
+        period=5.0,
         actions=[
             LogInfo(msg="Ambiente ed EKF inizializzati: avvio del controllore PID..."),
             OpaqueFunction(function=create_pid_node)
