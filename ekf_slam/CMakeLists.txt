@@ -40,7 +40,11 @@ target_include_directories(ekf_lib PUBLIC include ${EIGEN3_INCLUDE_DIR})
 # -----------------------------
 # Node executable
 # -----------------------------
-add_executable(ekf_node src/ekf_node.cpp)
+add_executable(ekf_node 
+  src/ekf_node.cpp
+  src/EKF_Pose.cpp
+  src/VehicleDynamics.cpp
+)
 target_link_libraries(ekf_node ekf_lib)
 ament_target_dependencies(ekf_node
   rclcpp

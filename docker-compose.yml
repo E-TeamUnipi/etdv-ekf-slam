@@ -2,6 +2,8 @@ services:
   ros-simulation:
     build: .
     container_name: ros2_sim
+    stdin_open: true  # <--- IMPORTANTE: Mantiene aperto STDIN
+    tty: true         # <--- IMPORTANTE: Alloca uno pseudo-TTY
     ports:
       - "8765:8765"  # Foxglove WebSocket port
     environment:
@@ -11,5 +13,4 @@ services:
       - CHOICE=1
     volumes:
       - .:/ros2_ws
-    command: >
-      bash /ros2_ws/run_controller.sh
+    command: /bin/bash

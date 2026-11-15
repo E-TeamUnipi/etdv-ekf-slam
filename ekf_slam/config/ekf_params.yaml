@@ -1,28 +1,40 @@
 /ekf_node:
   ros__parameters:
-    # --- Modalità Esecuzione ---
-    use_sim_perception: true    # Se TRUE usa pacsim::msg, se FALSE usa MarkerArray (Real/Rosbag)
+    # ==========================================
+    # IMPOSTAZIONI EKF ODOMETRY
+    # ==========================================
+    
+    # --- Architettura ---
+    use_dynamic_model: true    # TRUE: Usa Pacejka per vy | FALSE: Usa Modello Cinematico (Zero-Slip)
 
-    # --- Configurazione Topic (Attuali PacSim) ---
-    imu_topic: "/pacsim/imu/cog_imu"
-    perception_topic: "/pacsim/perception/livox_front/landmarks"
-    perception_topic_real: "/perception/cones"
-    odom_topic: "/ekf/odometry"
-    pose_topic: "/ekf_pose_only"
-    map_topic: "/ekf/map_cones"
-
-    # --- Tuning "Aggressivo" (Forza la correzione) ---
+    # --- Tuning Predizione (Rumore di Processo Q - IMU) ---
     process_noise_x: 0.0
     process_noise_y: 0.0     
     process_noise_yaw: 0.005
     process_noise_v: 0.005
     process_noise_vy: 0.005
     process_noise_omega: 0.00001    
-    lidar_noise_x: 0.1
-    lidar_noise_y: 0.1
     
-    association_threshold: 9.21
-    max_distance: 25.0
+    # --- Tuning Correzione (Rumore di Misura R - Foniche & Sterzo) ---
+    encoder_noise_vx: 0.1     # Incertezza sulla lettura dei giri ruota
+    kinematic_noise_vy: 0.05   # Incertezza sul modello laterale (aumenta dinamicamente in curva)
 
-    # Calibrazione
-    imu_yaw_offset: 0.0
+    # ==========================================
+    # PARAMETRI VEICOLO E DINAMICA (PacSim)
+    # ==========================================
+    
+    # --- Inerziali e Geometrici ---
+    mass: 230.0
+    Izz: 150.0
+    lf: 0.69
+    lr: 0.84
+    
+    # --- Aerodinamici ---
+    cla: 4.2
+    aero_area: 1.0
+    
+    # --- Pneumatico (Pacejka Magic Formula) ---
+    Blat: 10.0
+    Clat: -1.39
+    Dlat: 1.6
+    Elat: 1.0

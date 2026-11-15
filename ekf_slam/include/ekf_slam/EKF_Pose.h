@@ -2,31 +2,45 @@
 #define EKF_POSE_H
 
 #include <Eigen/Dense>
+#include "VehicleDynamics.h"
 
 class EKFPose {
 public:
     EKFPose();
-    void setProcessNoise(double noise_x, double noise_y, double noise_yaw, double noise_ax, double noise_ay, double noise_omega, double noise_lx, double noise_ly);
-    void setState(const Eigen::VectorXd& state) { x_ = state; }
-    void setCovariance(const Eigen::MatrixXd& cov) { P_ = cov; }
-    void predict(double ax, double ay, double gyro_z, double dt);
-    void correctPosition(int matched_id, double local_x_meas, double local_y_meas);
-    void addNewLandmark(double local_x, double local_y);
-    int  dataAssociation(double local_x, double local_y, double mahalanobis_th);
     
-    Eigen::MatrixXd getCovariance() const { return P_; }
-    Eigen::VectorXd getState() const { return x_; }
+    // Inizializzazione rumori e parametri vettura
+    void setProcessNoise(double noise_x, double noise_y, double noise_yaw, double noise_vx, double noise_vy, double noise_omega, double noise_vx_meas, double noise_vy_meas);
+    void setVehicleParams(double lf, double lr);
+    void setDynamicsVehicleParams(double m, double Izz, double lf, double lr, double cla, double aeroArea);
+    void setDynamicsTireParams(double B, double C, double D, double E);
+
+    // Setter e Getter statici
+    void setState(const Eigen::Matrix<double, 6, 1>& state) { x_ = state; }
+    void setCovariance(const Eigen::Matrix<double, 6, 6>& cov) { P_ = cov; }
+    
+    Eigen::Matrix<double, 6, 6> getCovariance() const { return P_; }
+    Eigen::Matrix<double, 6, 1> getState() const { return x_; }
     Eigen::Matrix2d getR() const { return R_; }
 
+    // Core EKF
+    void predict(double ax, double ay, double gyro_z, double dt);
+    
+    // NUOVO UPDATE: Foniche + Sterzo
+    void correctVelocity(double vx_meas, double delta_front, double omega_meas, double ay_meas, bool use_dynamic_model);
+
 private:
+    // Stati: [x, y, theta, vx, vy, b_w]
+    Eigen::Matrix<double, 6, 1> x_; 
+    Eigen::Matrix<double, 6, 6> P_; 
+    Eigen::Matrix<double, 6, 6> Q_; 
+    Eigen::Matrix2d R_; // [vx_meas, vy_meas]
 
-    static constexpr int VEHICLE_STATE_DIM = 6;  // [x, y, theta, vx, vy, omega]
-    static constexpr int LANDMARK_DIM = 2;
+    // Parametri veicolo (Single-Track)
+    double lf_;
+    double lr_;
 
-    Eigen::VectorXd x_; 
-    Eigen::MatrixXd P_; // 6x6 Covariance
-    Eigen::MatrixXd Q_; // 6x6 Noise
-    Eigen::MatrixXd R_; // measurement covariance
+    VehicleDynamics dynamics_;
+
     double normalizeAngle(double a);
 };
 #endif
