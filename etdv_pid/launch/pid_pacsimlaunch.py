@@ -23,13 +23,13 @@ def generate_launch_description():
     # track_name = "FSE24.yaml"
     # track_name = "FSG19.yaml"
     # track_name = "FSG21.yaml"
-    # track_name = "FSG23.yaml"
+    track_name = "FSG23.yaml"
     # track_name = "FSG24.yaml"
     # track_name = "FSI24.yaml"
     # track_name = "FSO20.yaml"
     # track_name = "FSS19.yaml"
     # track_name = "FSS22_V1.yaml"
-    track_name = "FSS22_V2.yaml"
+    # track_name = "FSS22_V2.yaml"
 
     track_frame = "map"
     realtime_ratio = 0.5

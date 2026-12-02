@@ -16,8 +16,8 @@
     process_noise_omega: 0.00001    
     
     # --- Tuning Correzione (Rumore di Misura R - Foniche & Sterzo) ---
-    encoder_noise_vx: 0.1     # Incertezza sulla lettura dei giri ruota
-    kinematic_noise_vy: 0.05   # Incertezza sul modello laterale (aumenta dinamicamente in curva)
+    encoder_noise_vx: 0.02     # Incertezza sulla lettura dei giri ruota
+    kinematic_noise_vy: 0.5   # Incertezza sul modello laterale (aumenta dinamicamente in curva)
 
     # ==========================================
     # PARAMETRI VEICOLO E DINAMICA (PacSim)

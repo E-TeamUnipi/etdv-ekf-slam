@@ -109,37 +109,62 @@ public:
 
 private:
 
+  void steeringCallback(const pacsim::msg::StampedScalar::SharedPtr msg) {
+      std::lock_guard<std::mutex> lock(ekf_mutex_);
+      
+      double steering_wheel_angle = -msg->value; 
+      double inner_ratio = 0.255625;
+      double outer_ratio = 0.20375;
+      double avg_ratio = (inner_ratio + outer_ratio) / 2.0;
+      
+      last_delta_front_ = steering_wheel_angle * avg_ratio;
+      has_steering_ = true;
+  }
+
   void wheelsCallback(const pacsim::msg::Wheels::SharedPtr msg) {
       std::lock_guard<std::mutex> lock(ekf_mutex_);
+      
       double avg_rpm = (msg->fl + msg->fr + msg->rl + msg->rr) / 4.0;
       double wheel_radius = 0.254; 
       double gear_ratio = 3.0;
       last_vx_meas_ = avg_rpm * (2.0 * M_PI * wheel_radius) / (60.0 * gear_ratio);
-  }
 
-  void steeringCallback(const pacsim::msg::StampedScalar::SharedPtr msg) {
-      std::lock_guard<std::mutex> lock(ekf_mutex_);
-      
-      // 1. INVERTI IL SEGNO (Convenzione Destrorsa: sterzo a sinistra = positivo)
-      double steering_wheel_angle = -msg->value; 
-      
-      // 2. APPLICA LA MEDIA DI ACKERMANN (Moltiplicatore da PacSim)
-      double inner_ratio = 0.255625;
-      double outer_ratio = 0.20375;
-      double avg_ratio = (inner_ratio + outer_ratio) / 2.0; // 0.2296875
-      
-      // 3. CALCOLA L'ANGOLO DELLA RUOTA (Single-Track)
-      last_delta_front_ = steering_wheel_angle * avg_ratio; 
+      // Correggi SOLO se il filtro è già stato inizializzato dall'IMU
+      // e abbiamo ricevuto almeno una lettura di sterzo
+      if (!first_odom_ && has_imu_ && has_steering_) {
+          ekf_->correctVelocity(last_vx_meas_, last_delta_front_, last_gyro_z_, last_ay_, use_dynamic_model_);
+      }
   }
 
   void imuCallback(const sensor_msgs::msg::Imu::SharedPtr msg) {
       std::lock_guard<std::mutex> lock(ekf_mutex_);
       
       rclcpp::Time now(msg->header.stamp, this->get_clock()->get_clock_type());
-      if (first_odom_) { last_update_time_ = now; first_odom_ = false; return; }
+      if (first_odom_) {
+          last_update_time_ = now;
+          first_odom_ = false;
+          return;
+      }
       
       double dt = (now - last_update_time_).seconds();
-      if (dt <= 0.0) return;
+
+      // Gestione timestamp indietro (es. riavvio simulazione o loop rosbag)
+      if (dt < -0.1) {
+          RCLCPP_WARN(this->get_logger(), "Salto temporale negativo rilevato (dt=%.3f s): reset timestamp.", dt);
+          last_update_time_ = now;
+          return;
+      }
+      // Scarta pacchetti duplicati o leggermente fuori ordine
+      if (dt <= 0.0) {
+          return;
+      }
+      // Protezione contro buchi di comunicazione (evita integrazioni esplosive)
+      if (dt > 0.2) {
+          RCLCPP_WARN(this->get_logger(), "Gap IMU elevato (dt=%.3f s): salto step di predizione.", dt);
+          last_update_time_ = now;
+          return;
+      }
+
       last_update_time_ = now;
 
       double ax = msg->linear_acceleration.x;
@@ -147,20 +172,20 @@ private:
       double gyro_z = msg->angular_velocity.z;
 
       last_gyro_z_ = gyro_z;
+      last_ay_ = ay;
+      has_imu_ = true;
 
-      // --- INIZIO CRONOMETRO ---
       auto start_time = std::chrono::high_resolution_clock::now();
 
+      // Solo predizione inerziale sul tick IMU
       ekf_->predict(ax, ay, gyro_z, dt);
-      ekf_->correctVelocity(last_vx_meas_, last_delta_front_, gyro_z, ay, use_dynamic_model_);
 
-      // --- FINE CRONOMETRO E PUBBLICAZIONE ---
       auto end_time = std::chrono::high_resolution_clock::now();
       auto duration_us = std::chrono::duration_cast<std::chrono::microseconds>(end_time - start_time).count();
       
       std_msgs::msg::Float64 lat_msg;
-      lat_msg.data = duration_us / 1000.0; // Convertito in millisecondi
-      pub_imu_latency_->publish(lat_msg); // Usa il publisher che hai già dichiarato!
+      lat_msg.data = duration_us / 1000.0;
+      pub_imu_latency_->publish(lat_msg);
 
       publishOdometry(now);
   }
@@ -178,6 +203,8 @@ private:
 
       odom.pose.pose.position.x = state(0);
       odom.pose.pose.position.y = state(1);
+      odom.pose.pose.orientation.x = 0.0;
+      odom.pose.pose.orientation.y = 0.0;
       odom.pose.pose.orientation.z = std::sin(state(2) * 0.5);
       odom.pose.pose.orientation.w = std::cos(state(2) * 0.5);
       odom.twist.twist.linear.x = state(3);
@@ -248,6 +275,8 @@ private:
       current_pose.header.frame_id = "map";
       current_pose.pose.position.x = state(0);
       current_pose.pose.position.y = state(1);
+      current_pose.pose.orientation.x = 0;
+      current_pose.pose.orientation.y = 0;
       current_pose.pose.orientation.z = std::sin(state(2) * 0.5);
       current_pose.pose.orientation.w = std::cos(state(2) * 0.5);
 
@@ -326,7 +355,12 @@ private:
   double last_vx_meas_ = 0.0;
   double last_delta_front_ = 0.0;
   double last_gyro_z_ = 0.0;
+  double last_ay_ = 0.0;
   bool use_dynamic_model_ = true;
+
+
+  bool has_imu_ = false;
+  bool has_steering_ = false;
 };
 
 int main(int argc, char **argv) {
