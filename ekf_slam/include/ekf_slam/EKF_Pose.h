@@ -24,9 +24,11 @@ public:
 
     // Core EKF
     void predict(double ax, double ay, double gyro_z, double dt);
-    
-    // NUOVO UPDATE: Foniche + Sterzo
-    void correctVelocity(double vx_meas, double delta_front, double omega_meas, double ay_meas, bool use_dynamic_model);
+
+    // Aggiornato per seguire le correzioni fatte sul calcolo della dinamica della vy
+    void correctVelocity(double vx_meas, double delta_front, double omega_meas,
+                         double ax_meas, double ay_meas, double axle_diff,
+                         bool use_dynamic_model);
 
 private:
     // Stati: [x, y, theta, vx, vy, b_w]

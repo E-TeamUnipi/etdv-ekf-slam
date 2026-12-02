@@ -13,11 +13,11 @@
     process_noise_yaw: 0.005
     process_noise_v: 0.005
     process_noise_vy: 0.005
-    process_noise_omega: 0.00001    
+    process_noise_omega: 0.002    
     
     # --- Tuning Correzione (Rumore di Misura R - Foniche & Sterzo) ---
     encoder_noise_vx: 0.02     # Incertezza sulla lettura dei giri ruota
-    kinematic_noise_vy: 0.5   # Incertezza sul modello laterale (aumenta dinamicamente in curva)
+    kinematic_noise_vy: 0.25   # Incertezza sul modello laterale (aumenta dinamicamente in curva)
 
     # ==========================================
     # PARAMETRI VEICOLO E DINAMICA (PacSim)

@@ -5,7 +5,8 @@ EKFPose::EKFPose() {
     x_ = Eigen::Matrix<double, 6, 1>::Zero();
     Eigen::Matrix<double, 6, 1> p0_diag;
     
-    p0_diag << 1e-6, 1e-6, 1e-6, 1e-5, 1e-5, 0.05;
+    // Nel costruttore EKFPose::EKFPose():
+    p0_diag << 1e-6, 1e-6, 1e-6, 1e-5, 1e-5, 1e-4;
     
     P_ = p0_diag.asDiagonal();
     Q_ = Eigen::Matrix<double, 6, 6>::Identity() * 0.01;
@@ -79,47 +80,61 @@ void EKFPose::predict(double ax, double ay, double gyro_z, double dt) {
     F(4, 3) = -omega * dt; 
     F(4, 5) = vx * dt;
 
-    // FASE 1: Il blocco SLAM è sparito. Calcolo pulito a costo computazionale quasi nullo.
-    P_ = F * P_ * F.transpose() + Q_;
+    // In EKFPose::predict(double ax, double ay, double gyro_z, double dt):
+    // Q_ è interpretata come densità a tempo continuo Q_c -> discretizzazione Q_d = Q_c * dt
+    P_ = F * P_ * F.transpose() + Q_ * dt;
     x_ = next_x;
 }
 
-void EKFPose::correctVelocity(double vx_meas, double delta_front, double omega_meas, double ay_meas, bool use_dynamic_model) {
+void EKFPose::correctVelocity(double vx_meas, double delta_front, double omega_meas,
+                              double ax_meas, double ay_meas, double axle_diff,
+                              bool use_dynamic_model) {
     
     double vy_meas = 0.0;
+    double lambda = 0.0;
+    double tire_utilization = 0.0;
     Eigen::Matrix2d R_adaptive = R_;
 
+    // 1. Covarianza adattiva longitudinale (slip tra assi + staccata/accelerazione forte)
+    double ax_excess = std::max(0.0, std::abs(ax_meas) - 4.0);
+    R_adaptive(0, 0) += 0.5 * (axle_diff * axle_diff) + 0.0005 * (ax_excess * ax_excess);
+
+    // 2. Misura e covarianza adattiva laterale
     if (use_dynamic_model) {
-        // MODELLO DINAMICO: Uso puro della dinamica laterale (Pacejka)
-        vy_meas = dynamics_.computeDynamicVy(vx_meas, delta_front, omega_meas, ay_meas);
+        lambda = dynamics_.computeBlendWeight(vx_meas);
+        vy_meas = dynamics_.computeDynamicVy(vx_meas, delta_front, omega_meas, ay_meas, tire_utilization);
+
+        // Aumenta R_vy avvicinandosi alla saturazione della gomma posteriore
+        double eta2 = tire_utilization * tire_utilization;
+        double sat_factor = 1.0 + 3.0 * (eta2 * eta2) / std::max(1.0 - eta2, 0.05);
+        R_adaptive(1, 1) *= sat_factor;
     } else {
-        // MODELLO CINEMATICO: Fallback geometrico
         vy_meas = vx_meas * (lr_ / (lf_ + lr_)) * std::tan(delta_front);
         
-        // Penalità di scivolamento per la covarianza adattiva
         double slip_penalty = std::abs(vx_meas * std::tan(delta_front));
         R_adaptive(1, 1) += (slip_penalty * slip_penalty * 0.5); 
     }
 
-    // 1. Z (Misura) e Z_hat (Attesa) - Esclusivamente vx e vy
+    // 3. Z (Misura) e Z_hat (h(x)) coerenti con il peso di blending lambda
     Eigen::Vector2d Z_meas(vx_meas, vy_meas);
-    Eigen::Vector2d Z_hat(x_(3), x_(4));
+    double vy_hat = x_(4) + (lambda * lr_) * x_(5);
+    Eigen::Vector2d Z_hat(x_(3), vy_hat);
     Eigen::Vector2d Y = Z_meas - Z_hat;
 
-    // 2. Matrice Jacobiana H (2 Misure x 6 Stati)
+    // 4. Matrice Jacobiana H = dh/dx (2 Misure x 6 Stati)
     Eigen::Matrix<double, 2, 6> H = Eigen::Matrix<double, 2, 6>::Zero();
     H(0, 3) = 1.0; 
     H(1, 4) = 1.0; 
+    H(1, 5) = lambda * lr_;
 
-    // 3. Calcolo Covarianza dell'Innovazione (S) e Guadagno di Kalman (K)
+    // 5. Covarianza dell'Innovazione (S) e Guadagno di Kalman (K)
     Eigen::Matrix2d S = H * P_ * H.transpose() + R_adaptive;
     Eigen::Matrix<double, 6, 2> K = P_ * H.transpose() * S.inverse();
 
-    // 4. Aggiornamento Stato
+    // 6. Aggiornamento Stato e Covarianza (Joseph Form)
     x_ = x_ + K * Y;
     x_(2) = normalizeAngle(x_(2));
 
-    // 5. Aggiornamento Covarianza (Joseph Form per garantire stabilità numerica)
     Eigen::Matrix<double, 6, 6> I_KH = Eigen::Matrix<double, 6, 6>::Identity() - K * H;
     P_ = I_KH * P_ * I_KH.transpose() + K * R_adaptive * K.transpose();
 }

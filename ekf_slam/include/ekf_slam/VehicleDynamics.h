@@ -14,8 +14,11 @@ public:
     // Caricamento dei parametri gomma (Pacejka Magic Formula)
     void setTireParams(double B, double C, double D, double E);
     
-    // Calcola la stima dinamica della velocità laterale (vy)
-    double computeDynamicVy(double vx, double delta_front, double omega, double ay);
+    // Peso continuo [0, 1] per la transizione cinematico -> dinamico
+    double computeBlendWeight(double vx) const;
+
+    // Calcola vy (con blending continuo) e restituisce il fattore di impegno gomma [0, 0.99]
+    double computeDynamicVy(double vx, double delta_front, double omega, double ay, double& tire_utilization) const;
 
 private:
     // Parametri Inerziali e Geometrici

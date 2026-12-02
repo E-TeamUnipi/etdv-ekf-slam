@@ -124,15 +124,23 @@ private:
   void wheelsCallback(const pacsim::msg::Wheels::SharedPtr msg) {
       std::lock_guard<std::mutex> lock(ekf_mutex_);
       
-      double avg_rpm = (msg->fl + msg->fr + msg->rl + msg->rr) / 4.0;
-      double wheel_radius = 0.254; 
-      double gear_ratio = 3.0;
-      last_vx_meas_ = avg_rpm * (2.0 * M_PI * wheel_radius) / (60.0 * gear_ratio);
+      constexpr double wheel_radius = 0.254;
+      constexpr double gear_ratio = 3.0;
+      constexpr double rpm_to_mps = (2.0 * M_PI * wheel_radius) / (60.0 * gear_ratio);
 
-      // Correggi SOLO se il filtro è già stato inizializzato dall'IMU
-      // e abbiamo ricevuto almeno una lettura di sterzo
+      double v_front = 0.5 * (msg->fl + msg->fr) * rpm_to_mps;
+      double v_rear  = 0.5 * (msg->rl + msg->rr) * rpm_to_mps;
+
+      last_vx_meas_ = 0.5 * (v_front + v_rear);
+
+      // Differenza tra asse anteriore (proiettato lungo x) e posteriore: insensibile alla carreggiata in curva
+      double axle_diff = std::abs(v_front * std::cos(last_delta_front_) - v_rear);
+
       if (!first_odom_ && has_imu_ && has_steering_) {
-          ekf_->correctVelocity(last_vx_meas_, last_delta_front_, last_gyro_z_, last_ay_, use_dynamic_model_);
+          ekf_->correctVelocity(
+              last_vx_meas_, last_delta_front_, last_gyro_z_,
+              last_ax_, last_ay_, axle_diff, use_dynamic_model_
+          );
       }
   }
 
@@ -173,6 +181,7 @@ private:
 
       last_gyro_z_ = gyro_z;
       last_ay_ = ay;
+      last_ax_ = ax;
       has_imu_ = true;
 
       auto start_time = std::chrono::high_resolution_clock::now();
@@ -356,6 +365,7 @@ private:
   double last_delta_front_ = 0.0;
   double last_gyro_z_ = 0.0;
   double last_ay_ = 0.0;
+  double last_ax_ = 0.0;
   bool use_dynamic_model_ = true;
 
 
