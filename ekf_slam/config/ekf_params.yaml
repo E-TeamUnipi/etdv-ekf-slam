@@ -3,38 +3,52 @@
     # ==========================================
     # IMPOSTAZIONI EKF ODOMETRY
     # ==========================================
-    
-    # --- Architettura ---
-    use_dynamic_model: true    # TRUE: Usa Pacejka per vy | FALSE: Usa Modello Cinematico (Zero-Slip)
+    use_dynamic_model: true
 
-    # --- Tuning Predizione (Rumore di Processo Q - IMU) ---
+    # --- Tuning Predizione (Q a tempo continuo: sigma / sqrt(s)) ---
     process_noise_x: 0.0
-    process_noise_y: 0.0     
-    process_noise_yaw: 0.005
-    process_noise_v: 0.005
-    process_noise_vy: 0.005
-    process_noise_omega: 0.002    
-    
-    # --- Tuning Correzione (Rumore di Misura R - Foniche & Sterzo) ---
-    encoder_noise_vx: 0.02     # Incertezza sulla lettura dei giri ruota
-    kinematic_noise_vy: 0.25   # Incertezza sul modello laterale (aumenta dinamicamente in curva)
+    process_noise_y: 0.0
+    process_noise_yaw: 0.05
+    process_noise_v: 0.05
+    process_noise_vy: 0.05
+    process_noise_omega: 0.002
+
+    # --- Tuning Correzione (R discreta) ---
+    encoder_noise_vx: 0.02
+    kinematic_noise_vy: 0.25
+    gyro_noise_std: 0.005       # Usato per twist.covariance[35] in uscita
 
     # ==========================================
     # PARAMETRI VEICOLO E DINAMICA (PacSim)
     # ==========================================
-    
-    # --- Inerziali e Geometrici ---
     mass: 230.0
     Izz: 150.0
     lf: 0.69
     lr: 0.84
-    
-    # --- Aerodinamici ---
     cla: 4.2
     aero_area: 1.0
-    
+
     # --- Pneumatico (Pacejka Magic Formula) ---
     Blat: 10.0
     Clat: -1.39
     Dlat: 1.6
     Elat: 1.0
+
+    # --- Trasmissione e Sterzo ---
+    wheel_radius: 0.254
+    gear_ratio: 3.0
+    steering_inner_ratio: 0.255625
+    steering_outer_ratio: 0.20375
+    invert_steering: true
+
+    # ==========================================
+    # FRAME, TF E DIAGNOSTICA
+    # ==========================================
+    odom_frame_id: "map"
+    base_frame_id: "cog"
+    tf_child_frame_id: "ekf_cog"  # Metti "cog" se è l'unica sorgente TF
+    publish_tf: true              # Metti false quando Graph SLAM pubblica già map->cog
+    publish_path: true            # Metti false sull'auto reale per risparmiare banda
+    path_publish_period_s: 0.5    # 2 Hz invece di 10 Hz
+    max_path_length: 500          # 500 punti invece di 2000
+    enable_gt_debug: true         # Metti false sull'auto reale
