@@ -191,6 +191,33 @@ R_{\text{adap}}(0,0) = R(0,0) + 0.5\,\Delta v_{\text{axle}}^2 + 5\cdot 10^{-4}\m
 
 During wheelspin or threshold braking, $R_{\text{adap}}(0,0)$ inflates automatically, lowering the Kalman gain $K_{v_x}$ so that the slip-free, zero-lag IMU prediction dominates the transient.
 
+---
+
+## 1.5 Architectural Rationale: Inertial Prediction vs. Dynamic Prediction
+
+A deliberate design choice of this estimator is to keep the **prediction step purely inertial (model-free)** while confining the single-track Pacejka tire model exclusively to the **measurement update** as a lateral velocity pseudo-measurement.
+
+### Why Pacejka Is Not Used in Both Prediction and Correction
+
+Using the same tire model in both the process model and the measurement model violates the EKF assumption that process noise ($\mathbf{w}_k$) and measurement noise ($\mathbf{v}_k$) are statistically independent. Under real-world tire temperature or grip variations, both prediction and pseudo-measurement would drift in the same direction, yielding artificially small innovations, covariance collapse, and silent state divergence. Moreover, lateral acceleration $a_y$ is physically an output of tire forces rather than an independent control input alongside steering angle $\delta_f$.
+
+### Trade-Off Against Dynamic Prediction + IMU Correction
+
+The theoretically valid alternative is to place the full single-track Pacejka dynamics in the prediction step (driven by $\delta_f$ and $a_x$, augmenting the state with $\omega$) and treat the IMU readings ($\omega_z, a_y$) as measurements in the update step. The trade-offs between the two architectures for a Formula Student vehicle are summarized below:
+
+| Aspect | Inertial Prediction + Pacejka Correction *(Current)* | Dynamic Prediction + IMU Correction |
+| :--- | :--- | :--- |
+| **100 Hz prediction physics** | Model-free rigid-body kinematics (independent of grip $\mu$ and tire parameters) | Relies directly on $m$, $I_{zz}$, Pacejka coefficients, and road friction $\mu$ |
+| **Yaw inertia transients ($I_{zz}\dot{\omega}$)** | Neglected in pseudo-measurement, attenuated via $R_{v_y}$ | Explicitly modeled (advantageous in rapid slaloms if model is exact) |
+| **Pacejka evaluation** | Analytical inversion required (clamped near peak, $E = 0$) | Forward evaluation only (handles curvature $E$ and post-peak smoothly) |
+| **Low-speed stability ($v_x \to 0$)** | Straightforward (linear blending $\lambda$ in update only) | Numerically stiff ($\alpha \propto 1/v_x$); requires RK4 or kinematic switching in prediction |
+| **Track robustness (cold tires, variable $\mu$)** | **High:** parameter mismatch only affects a low-gain, saturation-gated correction | **Lower:** tire or steering mismatches corrupt the 100 Hz prediction loop directly |
+| **Complexity & runtime** | Compact analytical Jacobians ($< 0.1\text{ ms}$) | Complex partial derivatives ($\partial F_y / \partial \mathbf{x}$); typically favors an UKF |
+
+Because tire temperature, track surface grip, and load transfer vary significantly across Formula Student runs, anchoring the high-rate prediction purely to Newton-Euler kinematics and gating the Pacejka correction through the adaptive covariance $R_{\text{adap}}$ maximizes robustness and prevents filter divergence on the real vehicle.
+
+> **Future Extension:** If higher lateral acceleration regimes ($> 1.5\,g$) require explicit modeling of $I_{zz}\dot{\omega}$ and post-peak tire behavior, the recommended upgrade path is an **Unscented Kalman Filter (UKF)** using forward dynamic prediction augmented with an online tire-road friction scaling state ($\mu$).
+
 #### 2. Rear Tire Saturation ($R_{1,1}$)
 
 As the tire approaches its friction limit ($\eta \to 1$), the slope $dF_y/d\alpha \to 0$ and the inverted slip angle becomes highly sensitive to $a_y$ noise. The lateral variance is scaled by:
