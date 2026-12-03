@@ -175,27 +175,31 @@ When operating in pure kinematic mode (`use_dynamic_model = false`) or below $1.
 
 Starting from the nominal diagonal covariance $R = \mathrm{diag}(\sigma_{v_x,\text{enc}}^2,\, \sigma_{v_y,\text{kin}}^2)$, the measurement variances are adapted online to the vehicle's dynamic regime:
 
-1. **Longitudinal wheel slip and heavy braking ($R_{0,0}$):** The speed discrepancy between the projected front axle and the rear axle is computed as:
+#### 1. Longitudinal Wheel Slip and Heavy Braking ($R_{0,0}$)
 
-   $$
-   \Delta v_{\text{axle}} = \left|v_{\text{front}}\cos(\delta_f) - v_{\text{rear}}\right|
-   $$
+The speed discrepancy between the projected front axle and the rear axle is computed as:
 
-   Using axle averages cancels out the natural left-to-right wheel speed difference caused by track width during cornering. Combined with an excess longitudinal acceleration term above $4.0\text{ m/s}^2$:
+```math
+\Delta v_{\text{axle}} = \left|v_{\text{front}}\cos(\delta_f) - v_{\text{rear}}\right|
+```
 
-   $$
-   R_{\text{adap}}(0,0) = R(0,0) + 0.5\,\Delta v_{\text{axle}}^2 + 5\cdot 10^{-4}\max\!\left(0,\, |a_x| - 4.0\right)^2
-   $$
+Using axle averages cancels out the natural left-to-right wheel speed difference caused by track width during cornering. Combined with an excess longitudinal acceleration term above $4.0\text{ m/s}^2$:
 
-   During wheelspin or threshold braking, $R_{\text{adap}}(0,0)$ inflates automatically, lowering the Kalman gain $K_{v_x}$ so that the slip-free, zero-lag IMU prediction dominates the transient.
+```math
+R_{\text{adap}}(0,0) = R(0,0) + 0.5\,\Delta v_{\text{axle}}^2 + 5\cdot 10^{-4}\max\!\left(0,\, |a_x| - 4.0\right)^2
+```
 
-2. **Rear tire saturation ($R_{1,1}$):** As the tire approaches its friction limit ($\eta \to 1$), the slope $dF_y/d\alpha \to 0$ and the inverted slip angle becomes highly sensitive to $a_y$ noise. The lateral variance is scaled by:
+During wheelspin or threshold braking, $R_{\text{adap}}(0,0)$ inflates automatically, lowering the Kalman gain $K_{v_x}$ so that the slip-free, zero-lag IMU prediction dominates the transient.
 
-   $$
-   R_{\text{adap}}(1,1) = R(1,1)\left(1 + \frac{3\,\eta^4}{\max(1 - \eta^2,\, 0.05)}\right)
-   $$
+#### 2. Rear Tire Saturation ($R_{1,1}$)
 
-   This factor remains close to $1.0\times$–$1.25\times$ under moderate cornering and rises up to $\sim 26\times$ at the friction limit ($\eta = 0.95$). When `use_dynamic_model = false`, a geometric slip penalty $R_{\text{adap}}(1,1) = R(1,1) + 0.5\,(v_{x,\text{meas}}\tan\delta_f)^2$ is applied instead.
+As the tire approaches its friction limit ($\eta \to 1$), the slope $dF_y/d\alpha \to 0$ and the inverted slip angle becomes highly sensitive to $a_y$ noise. The lateral variance is scaled by:
+
+```math
+R_{\text{adap}}(1,1) = R(1,1)\left(1 + \frac{3\,\eta^4}{\max(1 - \eta^2,\, 0.05)}\right)
+```
+
+This factor remains close to $1.0\times$ to $1.25\times$ under moderate cornering and rises up to $\sim 26\times$ at the friction limit ($\eta = 0.95$). When `use_dynamic_model = false`, a geometric slip penalty $R_{\text{adap}}(1,1) = R(1,1) + 0.5\,(v_{x,\text{meas}}\tan\delta_f)^2$ is applied instead.
 
 ### State and Covariance Update (Joseph Form)
 
