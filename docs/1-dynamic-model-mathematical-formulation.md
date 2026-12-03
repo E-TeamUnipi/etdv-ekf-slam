@@ -32,7 +32,7 @@ The discrete-time state transition $\mathbf{x}_{k+1}^- = f(\mathbf{x}_k, \mathbf
 $$\begin{aligned}
 x_{k+1} &= x_k + \big(v_x \cos\theta_{\text{mid}} - v_y \sin\theta_{\text{mid}}\big)\Delta t \\
 y_{k+1} &= y_k + \big(v_x \sin\theta_{\text{mid}} + v_y \cos\theta_{\text{mid}}\big)\Delta t \\
-\theta_{k+1} &= \operatorname{wrap}_{[-\pi,\pi]}\!\left(\theta_k + \omega\,\Delta t\right) \\
+\theta_{k+1} &= \mathrm{wrap}_{[-\pi,\pi]}\!\left(\theta_k + \omega\,\Delta t\right) \\
 v_{x,k+1} &= v_{x,k} + \big(a_x + \omega v_y\big)\Delta t \\
 v_{y,k+1} &= v_{y,k} + \big(a_y - \omega v_x\big)\Delta t \\
 b_{\omega,k+1} &= b_{\omega,k}
@@ -55,13 +55,13 @@ The off-diagonal terms $F(2,5) = -\Delta t$, $F(3,5) = -v_y \Delta t$, and $F(4,
 
 ### Process Noise Discretization $Q_d$ and Initialization $P_0$
 
-To ensure invariance with respect to IMU sampling frequency and $\Delta t$ jitter, the process noise matrix $Q_c = \operatorname{diag}(\sigma_x^2, \sigma_y^2, \sigma_\theta^2, \sigma_{v_x}^2, \sigma_{v_y}^2, \sigma_{b_\omega}^2)$ is parameterized as a continuous-time noise spectral density ($\text{unit}^2/\text{s}$) and discretized linearly with $\Delta t$:
+To ensure invariance with respect to IMU sampling frequency and $\Delta t$ jitter, the process noise matrix $Q_c = \mathrm{diag}(\sigma_x^2, \sigma_y^2, \sigma_\theta^2, \sigma_{v_x}^2, \sigma_{v_y}^2, \sigma_{b_\omega}^2)$ is parameterized as a continuous-time noise spectral density ($\text{unit}^2/\text{s}$) and discretized linearly with $\Delta t$:
 
 $$P_{k+1}^- = F_k P_k F_k^T + Q_c \cdot \Delta t$$
 
 The initial state covariance is set to:
 
-$$P_0 = \operatorname{diag}\!\left(10^{-6},\, 10^{-6},\, 10^{-6},\, 10^{-5},\, 10^{-5},\, 10^{-4}\right)$$
+$$P_0 = \mathrm{diag}\!\left(10^{-6},\, 10^{-6},\, 10^{-6},\, 10^{-5},\, 10^{-5},\, 10^{-4}\right)$$
 
 Setting $P_0(5,5) = 10^{-4}\text{ rad}^2/\text{s}^2$ ($\sigma_{b_\omega,0} \approx 0.01\text{ rad/s}$) prevents early lateral model mismatches during the first corners from being absorbed into the bias state $\hat{b}_\omega$, eliminating startup transients on $v_y$.
 
@@ -87,7 +87,7 @@ The peak lateral force available at the rear axle is estimated as $F_{y,r,\max} 
 
 $$r = \frac{F_{y,r}}{F_{y,r,\max}}, \qquad \eta = \min(|r|,\, 0.99)$$
 
-and clamping $r_c = \operatorname{clamp}(r, -0.95, 0.95)$ to prevent singularities near peak grip, the rear slip angle $\alpha_r$ is obtained via analytical inversion of the trigonometric Pacejka formula ($E = 0$):
+and clamping $r_c = \mathrm{clamp}(r, -0.95, 0.95)$ to prevent singularities near peak grip, the rear slip angle $\alpha_r$ is obtained via analytical inversion of the trigonometric Pacejka formula ($E = 0$):
 
 $$\alpha_r = -\frac{1}{|B_{\text{lat}}|} \tan\!\left(\frac{\arcsin(r_c)}{|C_{\text{lat}}|}\right)$$
 
@@ -103,7 +103,7 @@ $$v_{y,\text{kin}} = v_x\,\frac{l_r}{L}\,\tan(\delta_f)$$
 
 To avoid innovation step discontinuities during launch and braking to a stop, the two models are smoothly blended via a linear weight $\lambda(v_x) \in [0, 1]$ between $1.0\text{ m/s}$ and $2.5\text{ m/s}$:
 
-$$\lambda(v_x) = \operatorname{clamp}\!\left(\frac{|v_x| - 1.0}{2.5 - 1.0},\, 0,\, 1\right)$$
+$$\lambda(v_x) = \mathrm{clamp}\!\left(\frac{|v_x| - 1.0}{2.5 - 1.0},\, 0,\, 1\right)$$
 
 $$v_{y,\text{meas}} = (1 - \lambda)\,v_{y,\text{kin}} + \lambda\,v_{y,\text{dyn}}$$
 
@@ -137,7 +137,7 @@ When operating in pure kinematic mode (`use_dynamic_model = false`) or below $1.
 
 ### Adaptive Measurement Covariance $R_{\text{adap}}$
 
-Starting from the nominal diagonal covariance $R = \operatorname{diag}(\sigma_{v_x,\text{enc}}^2,\, \sigma_{v_y,\text{kin}}^2)$, the measurement variances are adapted online to the vehicle's dynamic regime:
+Starting from the nominal diagonal covariance $R = \mathrm{diag}(\sigma_{v_x,\text{enc}}^2,\, \sigma_{v_y,\text{kin}}^2)$, the measurement variances are adapted online to the vehicle's dynamic regime:
 
 1. **Longitudinal wheel slip and heavy braking ($R_{0,0}$):** The speed discrepancy between the projected front axle and the rear axle is computed as:
    $$\Delta v_{\text{axle}} = \left|v_{\text{front}}\cos(\delta_f) - v_{\text{rear}}\right|$$
