@@ -157,3 +157,7 @@ $$\begin{aligned}
 \end{aligned}$$
 
 The **Joseph Form** covariance update guarantees numerical symmetry and positive semi-definiteness of $P_k$ even under large adaptive variations in $R_{\text{adap}}$.
+
+[Next: Software Implementation ->](2-software-implementation.md)
+
+[Back to index ->](index.md)

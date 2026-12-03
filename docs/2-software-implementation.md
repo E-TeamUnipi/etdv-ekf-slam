@@ -127,3 +127,7 @@ Always build the package in **Release** mode to enable compiler optimizations an
 ```bash
 colcon build --packages-select etdv_ekf_slam --cmake-args -DCMAKE_BUILD_TYPE=Release
 ```
+
+[Next: Tests and Results ->](3-tests-and-results.md)
+
+[Back to index ->](index.md)

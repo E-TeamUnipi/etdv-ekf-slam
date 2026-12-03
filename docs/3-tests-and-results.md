@@ -47,3 +47,5 @@ Since global pose $(x, y, \theta)$ is corrected downstream by Graph SLAM, **`kin
 ## 3.4 Next Validation Step
 
 The current dataset validates the estimator up to $12.2\text{ m/s}$ under aggressive lateral transients. Before full-speed track deployment, the node should be executed in *shadow mode* alongside the MPC controller in PacSim (covering the $12\text{–}20\text{ m/s}$ regime) to verify the nonlinear Pacejka inversion and adaptive $R_{v_x}/R_{v_y}$ gains under sustained high-speed downforce and threshold braking.
+
+[Back to index ->](index.md)

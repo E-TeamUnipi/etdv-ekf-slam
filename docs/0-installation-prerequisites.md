@@ -38,4 +38,4 @@ Since `use_sim_time` is not hardcoded in the C++ source, pass it explicitly via 
 
 ---
 
-[Next: Dynamic Model & Mathematical Formulation ->](1-dynamic-model-and-mathematical-formulation.md)
+[Next: Dynamic Model & Mathematical Formulation ->](1-dynamic-model-mathematical-formulation.md)
