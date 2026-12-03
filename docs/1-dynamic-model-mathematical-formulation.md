@@ -8,9 +8,9 @@ This chapter details the mathematical formulation of the Extended Kalman Filter 
 
 The filter estimates the planar state of the vehicle at the Center of Gravity (CoG) using a 6-dimensional state vector:
 
-$$
+```math
 \mathbf{x}_k = \begin{bmatrix} x & y & \theta & v_x & v_y & b_\omega \end{bmatrix}^T \in \mathbb{R}^6
-$$
+```
 
 | Variable | Unit | Frame | Description |
 | :--- | :---: | :---: | :--- |
@@ -33,7 +33,7 @@ $$
 
 The discrete-time state transition $\mathbf{x}_{k+1}^- = f(\mathbf{x}_k, \mathbf{u}_k, \Delta t)$ accounts for rigid-body centripetal/Coriolis coupling on the body velocities and models the gyroscope bias as a random walk:
 
-$$
+```math
 \begin{aligned}
 x_{k+1} &= x_k + \big(v_x \cos\theta_{\text{mid}} - v_y \sin\theta_{\text{mid}}\big)\Delta t \\
 y_{k+1} &= y_k + \big(v_x \sin\theta_{\text{mid}} + v_y \cos\theta_{\text{mid}}\big)\Delta t \\
@@ -42,13 +42,13 @@ v_{x,k+1} &= v_{x,k} + \big(a_x + \omega v_y\big)\Delta t \\
 v_{y,k+1} &= v_{y,k} + \big(a_y - \omega v_x\big)\Delta t \\
 b_{\omega,k+1} &= b_{\omega,k}
 \end{aligned}
-$$
+```
 
 ### Linearization and State Jacobian $F_k$
 
 Defining $f_{02} = (-v_x \sin\theta_{\text{mid}} - v_y \cos\theta_{\text{mid}})\Delta t$ and $f_{12} = (v_x \cos\theta_{\text{mid}} - v_y \sin\theta_{\text{mid}})\Delta t$, the state transition Jacobian $F_k = \left.\frac{\partial f}{\partial \mathbf{x}}\right|_{\hat{\mathbf{x}}_k, \mathbf{u}_k}$ is:
 
-$$
+```math
 F_k = \begin{bmatrix}
 1 & 0 & f_{02} & \cos\theta_{\text{mid}}\,\Delta t & -\sin\theta_{\text{mid}}\,\Delta t & -\frac{\Delta t}{2} f_{02} \\
 0 & 1 & f_{12} & \sin\theta_{\text{mid}}\,\Delta t & \cos\theta_{\text{mid}}\,\Delta t & -\frac{\Delta t}{2} f_{12} \\
@@ -57,7 +57,7 @@ F_k = \begin{bmatrix}
 0 & 0 & 0 & -\omega\,\Delta t & 1 & v_x\,\Delta t \\
 0 & 0 & 0 & 0 & 0 & 1
 \end{bmatrix}
-$$
+```
 
 The off-diagonal terms $F(2,5) = -\Delta t$, $F(3,5) = -v_y \Delta t$, and $F(4,5) = v_x \Delta t$ couple the gyroscope bias $b_\omega$ to the velocity dynamics, making $b_\omega$ observable whenever the vehicle is in motion ($v_x > 0$).
 
@@ -163,11 +163,11 @@ $$
 
 Accordingly, the measurement vector $\mathbf{z}_k$, expected measurement $h(\mathbf{x}_k^-)$, and measurement Jacobian $H_k = \frac{\partial h}{\partial \mathbf{x}}$ are:
 
-$$
+```math
 \mathbf{z}_k = \begin{bmatrix} v_{x,\text{meas}} \\ v_{y,\text{meas}} \end{bmatrix}, \qquad
 h(\mathbf{x}_k^-) = \begin{bmatrix} v_x^- \\ v_y^- + \lambda l_r b_\omega^- \end{bmatrix}, \qquad
 H_k = \begin{bmatrix} 0 & 0 & 0 & 1 & 0 & 0 \\ 0 & 0 & 0 & 0 & 1 & \lambda l_r \end{bmatrix}
-$$
+```
 
 When operating in pure kinematic mode (`use_dynamic_model = false`) or below $1.0\text{ m/s}$ ($\lambda = 0$), the $H(1,5)$ term vanishes smoothly.
 
@@ -199,12 +199,12 @@ Starting from the nominal diagonal covariance $R = \mathrm{diag}(\sigma_{v_x,\te
 
 ### State and Covariance Update (Joseph Form)
 
-$$
+```math
 \begin{aligned}
 \mathbf{y}_k &= \mathbf{z}_k - h(\mathbf{x}_k^-), & S_k &= H_k P_k^- H_k^T + R_{\text{adap}}, & K_k &= P_k^- H_k^T S_k^{-1} \\
 \mathbf{x}_k &= \mathbf{x}_k^- + K_k \mathbf{y}_k, & P_k &= (I - K_k H_k)P_k^-(I - K_k H_k)^T + K_k R_{\text{adap}} K_k^T
 \end{aligned}
-$$
+```
 
 The **Joseph Form** covariance update guarantees numerical symmetry and positive semi-definiteness of $P_k$ even under large adaptive variations in $R_{\text{adap}}$.
 
