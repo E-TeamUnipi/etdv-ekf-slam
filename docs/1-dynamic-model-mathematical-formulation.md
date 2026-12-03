@@ -177,15 +177,15 @@ Starting from the nominal diagonal covariance $R = \mathrm{diag}(\sigma_{v_x,\te
 
 1. **Longitudinal wheel slip and heavy braking ($R_{0,0}$):** The speed discrepancy between the projected front axle and the rear axle is computed as:
 
-   ```math
+   $$
    \Delta v_{\text{axle}} = \left|v_{\text{front}}\cos(\delta_f) - v_{\text{rear}}\right|
-   ```
+   $$
 
    Using axle averages cancels out the natural left-to-right wheel speed difference caused by track width during cornering. Combined with an excess longitudinal acceleration term above $4.0\text{ m/s}^2$:
 
-   ```math
+   $$
    R_{\text{adap}}(0,0) = R(0,0) + 0.5\,\Delta v_{\text{axle}}^2 + 5\cdot 10^{-4}\max\!\left(0,\, |a_x| - 4.0\right)^2
-   ```
+   $$
 
    During wheelspin or threshold braking, $R_{\text{adap}}(0,0)$ inflates automatically, lowering the Kalman gain $K_{v_x}$ so that the slip-free, zero-lag IMU prediction dominates the transient.
 
